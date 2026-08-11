@@ -1,0 +1,26 @@
+# Environment variables & secrets
+.env
+backend/.env
+
+# Python bytecode & cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Virtual environment
+venv/
+backend/venv/
+env/
+ENV/
+
+# SQLite Database Cache
+*.db
+backend/cache.db
+
+# OS / Editor specific
+.DS_Store
+.vscode/
+.idea/
+*.swp
