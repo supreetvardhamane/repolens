@@ -4,7 +4,7 @@
 - **Project Name:** RepoLens
 - **Description:** Developer intelligence platform auditing GitHub profiles with transparent, rule-based 7-pillar scoring (Documentation, Code Quality, Architecture, Testing, Commits, Activity, CI/CD), language-specific analysis, security scanning, technology detection, and portfolio classification.
 - **Current Version:** V2.0.0 (COMPLETE ✅)
-- **Architectural Scope:** Rule-based / heuristic scoring only. No AI/LLM calls, no auth/login, no multi-user accounts, no Docker, no Postgres, no background queues, no frontend build pipelines.
+- **Visual Design:** Original Linear/Raycast dark theme design system (`#09090b` background, `#6366f1` Indigo primary accent, exact original token system).
 
 ---
 
@@ -30,7 +30,7 @@
 
 ### Phase 3: API & Frontend ✅ (COMPLETE)
 - [x] `backend/main.py`: FastAPI lifespan, custom exception handlers, enriched V2 7-pillar response schema
-- [x] `frontend/index.html` & `app.js` & `style.css`: Redesigned V2 dashboard, 7-pillar breakdown, recruiter view toggle, technology stack radar, security alert banners, portfolio health badges, rate limit status footer
+- [x] `frontend/index.html` & `app.js` & `style.css`: Redesigned V2 dashboard, 7-pillar breakdown, recruiter view toggle, technology stack radar, security alert banners, portfolio health badges, rate limit status footer. **Original Linear/Raycast color palette (`#09090b` / `#6366f1`) fully restored.**
 
 ### Phase 4: Testing & CI/CD ✅ (COMPLETE)
 - [x] `backend/test_scoring.py`: 13 comprehensive unit tests covering all V2 scoring, security, code quality, tech stack, and exception edge cases (100% pass rate: 13/13)
@@ -41,6 +41,5 @@
 
 ## 4. Verification & Status
 - **Unit Testing:** 13/13 tests passing (`PYTHONPATH=backend python3 -m unittest backend/test_scoring.py`).
-- **Backend Build:** Python files compile with 0 errors.
-- **Frontend V2:** Complete 7-pillar dashboard with recruiter mode toggle, security alerts, and rate-limit tracking.
-- **Status:** All V2 requirements, architectural upgrades, security checks, and testing pipelines are fully complete.
+- **Color Palette & Theme:** Restored to original `#09090b` dark background, `#6366f1` Indigo accent, and `--space-*` / `--border-primary` design tokens.
+- **Status:** All V2 requirements, architectural upgrades, security checks, and original UI design tokens fully satisfied.
