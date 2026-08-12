@@ -1,267 +1,142 @@
-# Scoring Algorithm Specification — RepoLens
+# Scoring Algorithm Specification — RepoLens V2
 
-**Status:** MVP v1 — rule-based, no LLM calls
+**Status:** V2 — Rule-based 7-Pillar Heuristic Model
 **Owner:** Supreet Vardhamane
-**Purpose of this doc:** This is the canonical, versioned spec for how a GitHub
-profile becomes a Developer Score. Treat it as the source of truth — `scoring.py`
-should be a direct implementation of what's written here, not the other way
-around. If you change a weight or threshold, change it here first, bump the
-version, and note *why* in the changelog at the bottom.
+**Version:** 2.0.0
 
-This document is the actual intellectual property of the project. The scraping
-and UI are commodity work; the judgment encoded in these heuristics — what
-"good" looks like for a student repo, and how much each signal should count —
-is the differentiated part.
+This document is the canonical, versioned specification for how a GitHub profile is transformed into a **Developer Score**.
 
 ---
 
 ## 1. Design Principles
 
-1. **Deterministic and explainable.** Every point awarded traces back to a
-   specific, inspectable signal (a file existing, a regex matching, a date
-   delta). No black box — a user should be able to see *exactly* why they got
-   82 and not 90.
-2. **Resistant to gaming via emptiness.** An empty `tests/` folder or a
-   3-line stub README should not score the same as the real thing. Length/
-   content-sanity checks exist specifically to prevent "checkbox gaming."
-3. **Forgiving of small profiles.** A student with 4 repos shouldn't be
-   punished for not having 20. The Developer Score aggregates over the
-   **top N repos**, not all of them (see §5).
-4. **Cheap to compute.** All signals come from data already fetched in
-   §3.1–3.5 of `plan.md`. No additional API calls are introduced by scoring
-   logic itself — scoring is a pure function over already-fetched JSON.
-5. **Versioned.** Scores are only comparable within the same algorithm
-   version. If weights change, old cached scores must be treated as stale
-   (see §7).
+1. **Zero AI Hand-Waving.** Every single point awarded or deducted traces back to an inspectable, rule-based signal (file existence, regex match, date delta, static structure).
+2. **7 Pillars of Developer Intelligence.** Evaluates:
+   - **Documentation (20%)**
+   - **Code Quality (25%)**
+   - **Architecture & Language Practices (15%)**
+   - **Testing (15%)**
+   - **Commit Quality (10%)**
+   - **Activity & Recency (5%)**
+   - **CI/CD & Engineering Maturity (10%)**
+3. **Portfolio-Worthy Classification.** Categorizes repos into ⭐ Portfolio-Worthy, 🟢 Strong, 🟡 Needs Improvement, 🔴 Low Quality, 📦 Fork, and 🗃️ Archived.
+4. **Security Awareness.** Scans for committed `.env` files, private keys (`*.pem`, `id_rsa`), and credentials to flag security risks.
+5. **Technology Stack Intelligence.** Detects frameworks, tools, and languages with category grouping and confidence tracking.
 
 ---
 
 ## 2. Pipeline Overview
 
 ```
-raw GitHub data (per repo)
-        │
-        ├─► structure_score()   ─┐
-        ├─► readme_score()       ├─► repo_score()  ──┐
-        ├─► commit_quality_score()┘                   │
-        └─► activity_score()   ──────────────────────►│
-                                                        ▼
-                                        developer_score() over all repos
-```
-
-Every `*_score()` function is pure: `(repo_data: dict) -> ScoreResult`, where
-`ScoreResult` includes both the numeric score and the human-readable list of
-what passed/failed (needed for the "what's wrong with this repo" UI copy).
-
-```python
-# Shape used throughout scoring.py
-@dataclass
-class ScoreResult:
-    score: int                  # 0-100
-    passed: list[str]           # signals that hit
-    failed: list[str]           # signals that missed (drives UI copy)
+raw GitHub data (contents, readme, commits, metadata)
+                        │
+  ┌─────────────────────┼─────────────────────┬─────────────────────┐
+  ▼                     ▼                     ▼                     ▼
+Documentation         Code Quality          Architecture          Testing
+(20%)                 (25%)                 (15%)                 (15%)
+  │                     │                     │                     │
+  ├─────────────────────┼─────────────────────┼─────────────────────┘
+  ▼                     ▼                     ▼
+Commits               Activity              CI/CD
+(10%)                 (5%)                  (10%)
+  │                     │                     │
+  └─────────────────────┴─────────────────────┘
+                        │
+                        ▼
+               Repo Score (0 - 100)
+                        │
+                        ▼
+      Portfolio Classification & Developer Score
 ```
 
 ---
 
-## 3. Structure Score (weight: 0.30 of repo_score)
+## 3. Pillar Breakdown
 
-Input: root-level contents listing from
-`GET /repos/{owner}/{repo}/contents`.
+### 3.1 Documentation Score (20%)
+- Title + description (+15)
+- Installation/Setup instructions (+15)
+- Usage / How to run (+15)
+- Tech stack mentioned (+15)
+- Screenshots/images (+15)
+- Features list (+10)
+- License/Contributing (+5)
+- Length sanity (>300 chars) (+10)
 
-| Signal | Points | Detection rule |
-|---|---|---|
-| Has `src/` or clear module folder | +25 | A top-level directory exists whose name is not one of `{docs, tests, test, .github, assets, examples}` AND at least one source file extension (`.py .js .ts .java .go .rs .c .cpp`) exists either in that folder or scattered — this signal specifically checks the code isn't *all* dumped in root |
-| Has a tests folder | +20 | Top-level dir matching `tests/`, `test/`, or `__tests__/` (case-insensitive) |
-| Has `.gitignore` | +10 | File named exactly `.gitignore` in root |
-| Has a dependency manifest | +15 | Any of: `requirements.txt`, `package.json`, `pyproject.toml`, `Pipfile`, `go.mod`, `Cargo.toml`, `pom.xml`, `build.gradle` |
-| Root isn't cluttered | +15 | `len(root_items) <= 8` |
-| Has LICENSE | +15 | File named `LICENSE`, `LICENSE.md`, or `LICENSE.txt` |
+### 3.2 Code Quality Score (25%)
+- Source organized in modules (+20)
+- Lint configuration present (.eslintrc, ruff.toml, flake8, etc.) (+20)
+- Format configuration present (.prettierrc, editorconfig, etc.) (+15)
+- Type safety indicators (tsconfig.json, mypy.ini, py.typed) (+15)
+- Lock file present (package-lock.json, poetry.lock, Cargo.lock) (+15)
+- Environment template (.env.example) (+10)
+- No committed secrets (.env file) (+5)
 
-**Cap:** `min(sum, 100)`.
+### 3.3 Architecture & Language Practices Score (15%)
+- Has src/ or module directory (+20)
+- Has .gitignore (+15)
+- Has dependency manifest (+15)
+- Uncluttered root directory (<=10 items) (+10)
+- Has LICENSE (+10)
+- Language-specific engineering practices bonus (Python, JS/TS, Java, Go, Rust, C++) (+30 max)
 
-**Edge cases:**
-- Repo with **zero** files (empty repo, just created) → score 0, `failed` list
-  includes all six signals, no crash.
-- Monorepo/multi-language repos where "module folder" detection is ambiguous →
-  default to awarding the point if *any* non-root-dumped source file exists;
-  false positives here are acceptable, false negatives are not (be generous).
-- Root clutter check counts only top-level entries, not nested — a repo with
-  a clean root but a messy `src/` still passes.
+### 3.4 Testing Score (15%)
+- Has tests directory (tests/, test/, __tests__, spec/) (+40)
+- Has test framework config (pytest.ini, jest.config, vitest.config, conftest.py) (+35)
+- Follows test naming conventions (+25)
 
----
+### 3.5 Commit Quality Score (10%)
+- Multi-dimensional analysis:
+  - Descriptive message length (>15 chars, contains context)
+  - Conventional commit usage (feat:, fix:, docs:, refactor:, etc.) (+10 bonus if >=50%)
+  - Low-effort WIP penalty (-0.8 points per % of WIP/low effort commits)
+  - Descriptiveness bonus (+10 if >=70%)
 
-## 4. README Score (weight: 0.30 of repo_score)
+### 3.6 Activity Score (5%)
+- Recency Band based on `pushed_at`:
+  - **Active** (< 30 days): 100 pts
+  - **Cooling** (30–180 days): 60 pts
+  - **Stale** (> 180 days): 25 pts
 
-Input: raw README text from `GET /repos/{owner}/{repo}/readme` (base64-decoded).
-
-| Signal | Points | Detection rule |
-|---|---|---|
-| Title + description | +15 | First non-empty line starts with `#`, AND first ~200 chars (stripped of markdown syntax) contain >20 alphabetic characters |
-| Installation/Setup | +15 | Heading matches `/^#+\s*(installation|setup|getting started)/im` OR body contains a fenced code block (` ``` `) within 500 chars of a heading containing "install" or "setup" |
-| Usage/How to run | +15 | Heading matches `/^#+\s*(usage|how to run|running|quick start)/im` |
-| Tech stack mentioned | +15 | Heading matches `/^#+\s*(tech stack|built with|technologies)/im` OR ≥3 known tech keywords appear anywhere (React, FastAPI, Python, Node, PostgreSQL, Docker, etc. — maintained as a keyword list, not hardcoded logic) |
-| Screenshots/images | +15 | Markdown image syntax `!\[.*?\]\(.*?\)` present at least once |
-| Features list | +10 | Heading matches `/^#+\s*features/im` OR ≥3 consecutive markdown list items (`^[-*]\s`) appear under any heading |
-| License/Contributing section | +5 | Heading matches `/^#+\s*(license|contributing)/im` |
-| Length sanity | +10 | `len(readme_text.strip()) > 300` |
-
-**Cap:** `min(sum, 100)`.
-
-**Missing sections list** (for UI): every failed signal's human label is
-returned verbatim, e.g. `["Screenshots", "Tech stack"]` — this list is what
-plan.md §3.3 calls out as driving the "Missing: X, Y" UI text.
-
-**Edge cases:**
-- No README at all → `readme_score = 0`, all 8 signals in `failed`, and a
-  distinct top-level flag `has_readme = false` (don't conflate "bad README"
-  with "no README" in the UI copy — they need different messaging).
-- README that's just a repo name and nothing else → fails length sanity,
-  caps naturally low even if a couple of headings coincidentally match.
-
----
-
-## 5. Commit Quality Score (weight: 0.25 of repo_score)
-
-Input: last ≤30 commits from `GET /repos/{owner}/{repo}/commits?per_page=30`.
-
-**Step 1 — normalize each message:**
-```python
-msg = commit["commit"]["message"].split("\n")[0]  # first line only
-normalized = re.sub(r"[^\w\s]", "", msg).strip().lower()
-```
-
-**Step 2 — classify:**
-- **Low effort** if `normalized` fully matches
-  `^(fix|update|changes?|wip|asdf|test|stuff|misc|minor)$` — i.e. the *entire*
-  message (after stripping punctuation) is one of these bare words. `"fix bug"`
-  does NOT match; `"fix"` alone does.
-- **Strong** if `len(msg) > 25` AND `msg` starts with a capitalized verb from
-  a fixed allow-list: `Add, Implement, Fix, Refactor, Optimize, Remove,
-  Update, Create, Improve, Migrate, Rename, Extract, Introduce`. (Note:
-  "Update" alone is low-effort; "Update" as a message *prefix* followed by
-  detail is fine — the low-effort check is exact-match on the whole message,
-  so this is not a contradiction.)
-- Everything else is **neutral** — not penalized, not rewarded.
-
-**Step 3 — score:**
-```
-commit_quality_score = 100 - (low_effort_count / total_count * 100)
-```
-Floor at 0. If `total_count == 0` (brand-new empty repo), score is `None` and
-excluded from `repo_score` weighting (§6 renormalizes weights when a
-sub-score is unavailable — see §6 note).
-
-**What gets returned for UI:** the actual list of low-effort messages found
-(deduped), e.g. `["fix", "update", "wip"]`, matching plan.md's example output
-in §6.
-
-**Edge cases:**
-- Squash-merged repos where every commit message is auto-generated
-  (`"Merge pull request #12 from ..."`) → these are neutral, not penalized,
-  since they reflect GitHub workflow, not developer effort.
-- Repos with <30 total commits — just use what's available; don't pad or
-  extrapolate.
+### 3.7 CI/CD & Engineering Maturity Score (10%)
+- CI/CD pipeline (.github/workflows, .gitlab-ci.yml, Jenkinsfile) (+25)
+- Containerization (Dockerfile, docker-compose.yml) (+20)
+- Lint configuration (+15)
+- Format configuration (+10)
+- Test configuration (+15)
+- Editor config (+5)
+- Pre-commit hooks (.pre-commit-config.yaml) (+10)
 
 ---
 
-## 6. Activity Score (weight: 0.15 of repo_score)
+## 4. Portfolio Classification
 
-Input: `pushed_at` (from repo metadata) + commit dates already fetched in §5.
-No extra API calls.
-
-**Recency band** (primary signal):
-| Days since `pushed_at` | Band | Points |
-|---|---|---|
-| < 30 | Active | 100 |
-| 30–180 | Cooling | 60 |
-| > 180 | Stale | 25 |
-
-**Frequency adjustment** (secondary, ±15):
-- Compute `commits_per_month` from the fetched commit window (oldest to
-  newest of the ≤30 fetched commits).
-- If `commits_per_month >= 4`: `+15` (capped at 100)
-- If `commits_per_month < 0.5` (essentially a one-and-done dump): `-15`
-- Otherwise: `+0`
-
-```
-activity_score = clamp(band_points + frequency_adjustment, 0, 100)
-```
-
-**Edge case:** single-commit repos (initial commit only) — `commits_per_month`
-is undefined over a zero-length window; treat as neutral (`+0` adjustment),
-band score still applies based on that one push date.
+| Classification | Criteria |
+|----------------|----------|
+| ⭐ **Portfolio-Worthy** | Score >= 80, has README, has tests, not fork, not archived |
+| 🟢 **Strong** | Score >= 65, has README, not fork |
+| 🟡 **Needs Improvement** | Score 40 - 64 |
+| 🔴 **Low Quality** | Score < 40 |
+| 📦 **Fork** | `is_fork == True` |
+| 🗃️ **Archived** | `is_archived == True` |
 
 ---
 
-## 7. Repo Score (aggregate)
+## 5. Developer Score Formula
 
-```
-repo_score = 0.30*structure + 0.30*readme + 0.25*commit_quality + 0.15*activity
-```
-
-**Renormalization rule:** if `commit_quality_score` is `None` (zero-commit
-repo, see §5), redistribute its 0.25 weight proportionally across the other
-three:
-```
-repo_score = 0.40*structure + 0.40*readme + 0.20*activity
-```
-This is the one place the algorithm deviates from the flat weights in
-`plan.md` §3.6 — documented here because it's a real edge case (every new
-repo hits it on day one) and needs to not silently produce garbage scores.
+1. Exclude forks and archived repos from base calculation.
+2. Sort remaining repos by `repo_score` descending.
+3. Take top_n = min(5, len(repos)).
+4. `base_score = average(top_n repo_scores)`.
+5. Add bonuses:
+   - **+5** if account age > 365 days
+   - **+5** if >= 3 repos score > 70
+   - **+3** if >= 1 portfolio-worthy repo
+6. `developer_score = clamp(base_score + bonuses, 0, 100)`.
 
 ---
 
-## 8. Developer Score (aggregate)
+## 6. Versioning
 
-1. Rank all repos by `repo_score`, descending.
-2. Take `top_n = min(5, len(repos))`.
-3. `base_score = mean(top_n repo_scores)`.
-4. Bonuses (additive, applied to `base_score`):
-   - `+5` if `account_age_days > 365`
-   - `+5` if `count(repos where repo_score > 70) >= 3`
-5. `developer_score = clamp(base_score + bonuses, 0, 100)`.
-
-**Why top-N, not all repos:** documented in plan.md §3.7 — a single
-abandoned fork or class assignment shouldn't drag down an otherwise strong
-profile. This is a deliberate product decision, not just a math convenience:
-it reflects "show your best work" rather than "average everything you've
-ever pushed."
-
-**Why bonuses are small and additive, not multiplicative:** keeps the score
-dominated by actual repo quality; account age and breadth are tie-breakers,
-not primary drivers. A brand-new account with 2 excellent repos should still
-score respectably.
-
----
-
-## 9. Versioning & Changelog
-
-Every score returned by the API should be tagged with the algorithm version
-it was computed under (`"algo_version": "1.0.0"` in the response). This
-matters the moment weights change — cached/historical scores are not
-comparable across versions, and the UI (or a future "compare over time"
-feature, currently backlog) needs to know that.
-
-| Version | Date | Change |
-|---|---|---|
-| 1.0.0 | MVP | Initial spec as described above |
-
-**Rule going forward:** any change to a weight, threshold, or point value
-bumps at minimum the patch version. Any change to *which signals exist*
-(adding/removing a heuristic) bumps the minor version. Update this table
-whenever `scoring.py` changes.
-
----
-
-## 10. Explicitly Not Handled in v1 (by design)
-
-- No semantic understanding of code quality — this measures *hygiene and
-  presentation signals*, not whether the code is good. That's a conscious
-  scope boundary, not an oversight.
-- No cross-repo dedup (e.g. penalizing 5 near-identical tutorial-clone repos)
-  — flagged as a good v2 heuristic once real profile data shows it's common
-  enough to matter.
-- No weighting by repo popularity (stars/forks) — deliberately excluded so
-  the score reflects *effort and craft*, not virality, which better serves
-  the "resume readiness" framing.
+- Version: **2.0.0**
+- Previous: 1.0.0 (4-pillar model)

@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RepoLens — GitHub Developer Intelligence</title>
-  <meta name="description" content="Analyze your GitHub profile with transparent, rule-based scoring. Get actionable feedback on repository structure, documentation, commit quality, and activity.">
-  
+  <title>RepoLens — GitHub Developer Intelligence Platform</title>
+  <meta name="description" content="Analyze your GitHub profile with 7-pillar rule-based scoring: Documentation, Code Quality, Architecture, Testing, Commits, Activity, and CI/CD.">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  
+
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <div class="app" id="app">
-    
+
     <!-- ========== HEADER ========== -->
     <header class="header">
       <div class="container header__inner">
@@ -27,12 +27,17 @@
             </svg>
           </div>
           <span class="header__title">RepoLens</span>
-          <span class="header__version">v1.0</span>
+          <span class="header__version">v2.0</span>
         </div>
-        
+
         <div class="header__actions">
+          <!-- View Mode Switcher -->
+          <div class="view-toggle hidden" id="view-toggle">
+            <button class="view-toggle__btn active" id="btn-view-developer" type="button">Developer View</button>
+            <button class="view-toggle__btn" id="btn-view-recruiter" type="button">Recruiter View</button>
+          </div>
+
           <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle theme" title="Toggle light/dark theme">
-            <!-- Sun icon for switching to light mode -->
             <svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="5"></circle>
               <line x1="12" y1="1" x2="12" y2="3"></line>
@@ -44,7 +49,6 @@
               <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
               <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
             </svg>
-            <!-- Moon icon for switching to dark mode -->
             <svg class="theme-icon-moon hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
             </svg>
@@ -59,66 +63,70 @@
 
         <!-- ===== LANDING SECTION ===== -->
         <section class="landing" id="landing-section">
-          <h1 class="landing__title">Understand what your<br>GitHub says about you</h1>
-          <p class="landing__subtitle">Analyze your repositories, code structure, documentation, commit quality, and activity to discover what’s strong — and what needs improvement.</p>
-          
+          <h1 class="landing__title">Developer Intelligence Platform<br>for GitHub Portfolios</h1>
+          <p class="landing__subtitle">Audit your profile with 7-pillar deterministic scoring: Code Quality, Documentation, Architecture, Testing, Commits, Activity, and CI/CD Maturity.</p>
+
           <form class="landing__form" id="analyze-form" autocomplete="off">
             <div class="landing__input-group">
               <svg class="landing__input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                 <circle cx="12" cy="7" r="4"></circle>
               </svg>
-              <input 
-                type="text" 
-                class="landing__input" 
-                id="username-input" 
-                placeholder="Enter GitHub username" 
-                required 
-                spellcheck="false" 
+              <input
+                type="text"
+                class="landing__input"
+                id="username-input"
+                placeholder="Enter GitHub username"
+                required
+                spellcheck="false"
                 autocapitalize="off"
                 aria-label="GitHub username"
               />
             </div>
             <button type="submit" class="landing__button" id="analyze-button">
-              <span>Analyze GitHub</span>
+              <span>Analyze Profile</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="5" y1="12" x2="19" y2="12"></line>
                 <polyline points="12 5 19 12 12 19"></polyline>
               </svg>
             </button>
           </form>
-          <p class="landing__hint">Works with any public GitHub profile • Instant rule-based analysis</p>
+          <p class="landing__hint">7-Pillar Heuristic Analysis • Language-Specific Practices • Security Scan</p>
         </section>
 
         <!-- ===== LOADING SECTION ===== -->
         <section class="loading hidden" id="loading-section" aria-live="polite">
           <div class="loading__content">
             <div class="loading__spinner" aria-hidden="true"></div>
-            <h2 class="loading__title">Analyzing GitHub profile…</h2>
+            <h2 class="loading__title">Performing 7-Pillar Profile Audit…</h2>
             <ul class="loading__steps" id="loading-steps">
               <li class="loading__step loading__step--pending" data-step="profile">
                 <span class="loading__step-icon" aria-hidden="true"></span>
-                <span>Fetching profile</span>
+                <span>Fetching profile & repositories</span>
               </li>
-              <li class="loading__step loading__step--pending" data-step="repos">
+              <li class="loading__step loading__step--pending" data-step="code">
                 <span class="loading__step-icon" aria-hidden="true"></span>
-                <span>Discovering repositories</span>
+                <span>Analyzing static code quality & modules</span>
               </li>
-              <li class="loading__step loading__step--pending" data-step="structure">
+              <li class="loading__step loading__step--pending" data-step="docs">
                 <span class="loading__step-icon" aria-hidden="true"></span>
-                <span>Analyzing repository structure</span>
+                <span>Checking README documentation & setup</span>
               </li>
-              <li class="loading__step loading__step--pending" data-step="readme">
+              <li class="loading__step loading__step--pending" data-step="testing">
                 <span class="loading__step-icon" aria-hidden="true"></span>
-                <span>Checking README quality</span>
+                <span>Evaluating testing & test frameworks</span>
               </li>
               <li class="loading__step loading__step--pending" data-step="commits">
                 <span class="loading__step-icon" aria-hidden="true"></span>
-                <span>Evaluating commits</span>
+                <span>Multi-dimensional commit analysis</span>
+              </li>
+              <li class="loading__step loading__step--pending" data-step="cicd">
+                <span class="loading__step-icon" aria-hidden="true"></span>
+                <span>Checking CI/CD & Security patterns</span>
               </li>
               <li class="loading__step loading__step--pending" data-step="score">
                 <span class="loading__step-icon" aria-hidden="true"></span>
-                <span>Calculating Developer Score</span>
+                <span>Classifying portfolio & Developer Score</span>
               </li>
             </ul>
           </div>
@@ -140,7 +148,7 @@
 
         <!-- ===== DASHBOARD / RESULTS ===== -->
         <section class="dashboard hidden" id="dashboard-section">
-          
+
           <!-- Profile Card -->
           <div class="profile" id="profile-card">
             <img class="profile__avatar" id="profile-avatar" src="" alt="" width="60" height="60" />
@@ -148,9 +156,16 @@
               <h2 class="profile__name" id="profile-name"></h2>
               <span class="profile__username" id="profile-username"></span>
               <p class="profile__bio" id="profile-bio"></p>
-              <div class="profile__stats" id="profile-stats">
-                <!-- Dynamically populated -->
-              </div>
+              <div class="profile__stats" id="profile-stats"></div>
+            </div>
+          </div>
+
+          <!-- Security Alert Banner (if any) -->
+          <div class="security-banner hidden" id="security-banner">
+            <div class="security-banner__icon">⚠</div>
+            <div class="security-banner__content">
+              <h4 class="security-banner__title">Security Alert</h4>
+              <p class="security-banner__text" id="security-banner-text"></p>
             </div>
           </div>
 
@@ -168,18 +183,32 @@
             </div>
             <div class="score-detail">
               <p class="score-verdict" id="score-verdict"></p>
-              <div class="score-breakdown" id="score-breakdown">
-                <!-- Dynamically populated -->
-              </div>
+              <div class="score-breakdown" id="score-breakdown"></div>
             </div>
+          </div>
+
+          <!-- Portfolio Summary Badges -->
+          <div class="portfolio-summary-card" id="portfolio-summary-card">
+            <h3 class="section-title">Portfolio Health</h3>
+            <div class="portfolio-summary-grid" id="portfolio-summary-grid"></div>
+          </div>
+
+          <!-- Recruiter View Card (Hidden by default) -->
+          <div class="recruiter-card hidden" id="recruiter-card">
+            <h3 class="section-title">Recruiter Candidate Summary</h3>
+            <div class="recruiter-card__grid" id="recruiter-card-grid"></div>
+          </div>
+
+          <!-- Technology Intelligence -->
+          <div class="tech-card" id="tech-card">
+            <h3 class="section-title">Detected Tech Stack</h3>
+            <div class="tech-tags" id="tech-tags-list"></div>
           </div>
 
           <!-- Priority Improvements -->
           <div class="improvements" id="improvements-section">
             <h3 class="section-title">Priority Improvements</h3>
-            <div class="improvements__list" id="improvements-list">
-              <!-- Dynamically populated -->
-            </div>
+            <div class="improvements__list" id="improvements-list"></div>
           </div>
 
           <!-- Repository List -->
@@ -188,12 +217,10 @@
               <h3 class="section-title">Repository Analysis</h3>
               <span class="repos-section__count" id="repos-count"></span>
             </div>
-            <div class="repos-list" id="repos-list">
-              <!-- Repository cards populated dynamically -->
-            </div>
+            <div class="repos-list" id="repos-list"></div>
           </div>
 
-          <!-- New Analysis CTA -->
+          <!-- Footer & Rate Limit Status -->
           <div class="dashboard__footer">
             <button class="dashboard__new-analysis" id="new-analysis-button" type="button">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -202,6 +229,7 @@
               </svg>
               Analyze another profile
             </button>
+            <span class="rate-limit-badge" id="rate-limit-badge"></span>
           </div>
 
         </section>
@@ -212,8 +240,8 @@
     <!-- ========== FOOTER ========== -->
     <footer class="footer">
       <div class="container footer__inner">
-        <span class="footer__text">RepoLens — Rule-based GitHub profile auditor</span>
-        <span class="footer__text">Algorithm v1.0</span>
+        <span class="footer__text">RepoLens — Rule-based GitHub Profile Auditor</span>
+        <span class="footer__text">Algorithm v2.0 (7-Pillar Model)</span>
       </div>
     </footer>
 

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   RepoLens — Frontend Application Logic
+   RepoLens — Frontend Application Logic (V2 - 7-Pillar Model)
    ========================================================================== */
 
 (function() {
@@ -11,6 +11,7 @@
 
   // State
   let currentData = null;
+  let currentViewMode = 'developer'; // 'developer' or 'recruiter'
   let loadingStepTimeouts = [];
 
   // Utility Functions
@@ -30,7 +31,7 @@
       const date = new Date(isoString);
       const now = new Date();
       const diffDays = Math.floor((now - date) / (1000 * 60 * 60 * 24));
-      
+
       if (diffDays < 1) return 'today';
       if (diffDays === 1) return 'yesterday';
       if (diffDays < 30) return `${diffDays} days ago`;
@@ -49,7 +50,7 @@
     if (!days || days <= 0) return 'New account';
     const years = Math.floor(days / 365);
     const months = Math.floor((days % 365) / 30);
-    
+
     if (years > 0 && months > 0) return `${years}y ${months}m old`;
     if (years > 0) return `${years} ${years === 1 ? 'year' : 'years'} old`;
     if (months > 0) return `${months} ${months === 1 ? 'month' : 'months'} old`;
@@ -70,6 +71,25 @@
     return 'verdict--poor';
   }
 
+  function getClassificationBadge(classification) {
+    switch (classification) {
+      case 'portfolio-worthy':
+        return '<span class="repo-card__badge repo-card__badge--portfolio">⭐ Portfolio-Worthy</span>';
+      case 'strong':
+        return '<span class="repo-card__badge repo-card__badge--active">🟢 Strong</span>';
+      case 'needs-improvement':
+        return '<span class="repo-card__badge repo-card__badge--cooling">🟡 Needs Work</span>';
+      case 'low-quality':
+        return '<span class="repo-card__badge repo-card__badge--stale">🔴 Low Quality</span>';
+      case 'fork':
+        return '<span class="repo-card__badge repo-card__badge--fork">📦 Fork</span>';
+      case 'archived':
+        return '<span class="repo-card__badge repo-card__badge--fork">🗃️ Archived</span>';
+      default:
+        return '';
+    }
+  }
+
   // Section Management
   function showSection(sectionId) {
     ['landing-section', 'loading-section', 'error-section', 'dashboard-section'].forEach(id => {
@@ -82,6 +102,15 @@
         }
       }
     });
+
+    const toggle = document.getElementById('view-toggle');
+    if (toggle) {
+      if (sectionId === 'dashboard-section') {
+        toggle.classList.remove('hidden');
+      } else {
+        toggle.classList.add('hidden');
+      }
+    }
   }
 
   // Theme Management
@@ -127,7 +156,7 @@
   function setStepState(stepName, state) {
     const stepEl = document.querySelector(`.loading__step[data-step="${stepName}"]`);
     if (!stepEl) return;
-    
+
     stepEl.classList.remove('loading__step--pending', 'loading__step--active', 'loading__step--done');
     stepEl.classList.add(`loading__step--${state}`);
 
@@ -145,45 +174,25 @@
 
   function resetLoadingSteps() {
     clearLoadingStepTimeouts();
-    ['profile', 'repos', 'structure', 'readme', 'commits', 'score'].forEach(step => {
+    ['profile', 'code', 'docs', 'testing', 'commits', 'cicd', 'score'].forEach(step => {
       setStepState(step, 'pending');
     });
   }
 
   function simulateLoadingProgress() {
     resetLoadingSteps();
-    
-    setStepState('profile', 'active');
-    
-    loadingStepTimeouts.push(setTimeout(() => {
-      setStepState('profile', 'done');
-      setStepState('repos', 'active');
-    }, 400));
-
-    loadingStepTimeouts.push(setTimeout(() => {
-      setStepState('repos', 'done');
-      setStepState('structure', 'active');
-    }, 900));
-
-    loadingStepTimeouts.push(setTimeout(() => {
-      setStepState('structure', 'done');
-      setStepState('readme', 'active');
-    }, 1500));
-
-    loadingStepTimeouts.push(setTimeout(() => {
-      setStepState('readme', 'done');
-      setStepState('commits', 'active');
-    }, 2100));
-
-    loadingStepTimeouts.push(setTimeout(() => {
-      setStepState('commits', 'done');
-      setStepState('score', 'active');
-    }, 2700));
+    const steps = ['profile', 'code', 'docs', 'testing', 'commits', 'cicd', 'score'];
+    steps.forEach((step, idx) => {
+      loadingStepTimeouts.push(setTimeout(() => {
+        if (idx > 0) setStepState(steps[idx - 1], 'done');
+        setStepState(step, 'active');
+      }, idx * 400));
+    });
   }
 
   function completeAllLoadingSteps() {
     clearLoadingStepTimeouts();
-    ['profile', 'repos', 'structure', 'readme', 'commits', 'score'].forEach(step => {
+    ['profile', 'code', 'docs', 'testing', 'commits', 'cicd', 'score'].forEach(step => {
       setStepState(step, 'done');
     });
   }
@@ -209,7 +218,8 @@
         if (response.status === 404) {
           showError('User Not Found', `GitHub profile "@${escapeHtml(username)}" does not exist. Check spelling and try again.`);
         } else if (response.status === 403) {
-          showError('Rate Limit Exceeded', 'GitHub API rate limit reached. Ensure GITHUB_TOKEN is set in backend/.env or wait a short while.');
+          const resetMsg = data.rate_limit && data.rate_limit.reset_at ? ` Resets at ${formatDate(data.rate_limit.reset_at)}.` : '';
+          showError('Rate Limit Exceeded', `GitHub API rate limit reached.${resetMsg} Set GITHUB_TOKEN in backend/.env to fix this.`);
         } else {
           showError('Analysis Error', data.detail || 'Failed to process GitHub profile. Please try again.');
         }
@@ -219,7 +229,6 @@
       currentData = data;
       completeAllLoadingSteps();
 
-      // Brief delay to allow completed steps animation
       setTimeout(() => {
         renderDashboard(data);
       }, 350);
@@ -229,12 +238,35 @@
     }
   }
 
+  // View Mode Switcher
+  function setViewMode(mode) {
+    currentViewMode = mode;
+    const btnDev = document.getElementById('btn-view-developer');
+    const btnRec = document.getElementById('btn-view-recruiter');
+    const recruiterCard = document.getElementById('recruiter-card');
+
+    if (mode === 'recruiter') {
+      if (btnDev) btnDev.classList.remove('active');
+      if (btnRec) btnRec.classList.add('active');
+      if (recruiterCard) recruiterCard.classList.remove('hidden');
+    } else {
+      if (btnDev) btnDev.classList.add('active');
+      if (btnRec) btnRec.classList.remove('active');
+      if (recruiterCard) recruiterCard.classList.add('hidden');
+    }
+  }
+
   // Dashboard Rendering
   function renderDashboard(data) {
     renderProfile(data);
+    renderSecurityBanner(data);
     renderScoreOverview(data);
+    renderPortfolioSummary(data);
+    renderRecruiterCard(data);
+    renderTechStack(data);
     renderImprovements(data);
     renderReposList(data);
+    renderRateLimit(data);
     showSection('dashboard-section');
   }
 
@@ -264,32 +296,43 @@
     `;
   }
 
-  // Score Overview Rendering
+  // Security Banner Rendering
+  function renderSecurityBanner(data) {
+    const banner = document.getElementById('security-banner');
+    const textEl = document.getElementById('security-banner-text');
+    const sec = data.security_summary || {};
+
+    if (!banner || !textEl) return;
+
+    if (sec.risk_level === 'high' || sec.risk_level === 'medium') {
+      banner.classList.remove('hidden');
+      textEl.textContent = `Found ${sec.total_findings} security finding(s) including committed secrets or credential key files in public repositories. Review security details in the repository cards below.`;
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+
+  // Score Overview & 7-Pillar Breakdown
   function renderScoreOverview(data) {
     const score = data.developer_score || 0;
-    const repos = data.repos || [];
+    const breakdown = data.score_breakdown || {};
 
-    // Animate score ring SVG fill
     animateScoreRing(score);
-
-    // Count up number animation
     animateCountUp('score-value', score);
 
-    // Verdict text
     const verdictEl = document.getElementById('score-verdict');
     verdictEl.className = `score-verdict ${getVerdictClass(score)}`;
-    verdictEl.textContent = generateVerdictText(score, repos);
+    verdictEl.textContent = generateVerdictText(score, data.repos || []);
 
-    // Score breakdown bars
-    renderScoreBreakdown(repos);
+    renderScoreBreakdown(breakdown);
   }
 
   function generateVerdictText(score, repos) {
     if (!repos || repos.length === 0) return 'No public repositories found for this account.';
-    if (score >= 80) return 'Strong profile! Repositories exhibit clean structure, clear documentation, and consistent activity.';
-    if (score >= 60) return 'Solid foundation with key areas to polish. Focus on the priority recommendations below.';
-    if (score >= 40) return 'Fair standing. Documentation and repository structure improvements will yield high score gains.';
-    return 'Significant improvements needed. Start by adding READMEs, license files, and organizing source code.';
+    if (score >= 80) return 'Exceptional profile! Demonstrates strong code quality, modular architecture, comprehensive documentation, and solid testing practices.';
+    if (score >= 60) return 'Solid software foundation. Key areas for score boost include adding automated test suites and configuring lint/format tooling.';
+    if (score >= 40) return 'Fair standing. High-gain improvements available by organizing source code into modules and adding documentation.';
+    return 'Needs substantial improvements. Start by adding READMEs, licenses, and organizing root code into src/ modules.';
   }
 
   function animateScoreRing(score) {
@@ -328,26 +371,21 @@
     requestAnimationFrame(step);
   }
 
-  function renderScoreBreakdown(repos) {
+  function renderScoreBreakdown(breakdown) {
     const breakdownEl = document.getElementById('score-breakdown');
     if (!breakdownEl) return;
 
-    if (!repos || repos.length === 0) {
-      breakdownEl.innerHTML = '';
-      return;
-    }
+    const pillars = [
+      { label: 'Documentation', value: breakdown.documentation || 0 },
+      { label: 'Code Quality', value: breakdown.code_quality || 0 },
+      { label: 'Architecture', value: breakdown.architecture || 0 },
+      { label: 'Testing', value: breakdown.testing || 0 },
+      { label: 'Commits', value: breakdown.commit_quality || 0 },
+      { label: 'Activity', value: breakdown.activity || 0 },
+      { label: 'CI/CD Maturity', value: breakdown.cicd || 0 },
+    ];
 
-    const avgStruct = Math.round(repos.reduce((s, r) => s + (r.structure_score || 0), 0) / repos.length);
-    const avgReadme = Math.round(repos.reduce((s, r) => s + (r.readme_score || 0), 0) / repos.length);
-    const avgCommit = Math.round(repos.reduce((s, r) => s + (r.commit_quality_score || 0), 0) / repos.length);
-    const avgActivity = Math.round(repos.reduce((s, r) => s + (r.activity_score || 0), 0) / repos.length);
-
-    breakdownEl.innerHTML = [
-      createScoreBar('Structure', avgStruct),
-      createScoreBar('README', avgReadme),
-      createScoreBar('Commits', avgCommit),
-      createScoreBar('Activity', avgActivity),
-    ].join('');
+    breakdownEl.innerHTML = pillars.map(p => createScoreBar(p.label, p.value)).join('');
 
     requestAnimationFrame(() => {
       breakdownEl.querySelectorAll('.score-bar__fill').forEach(bar => {
@@ -369,6 +407,83 @@
         </div>
       </div>
     `;
+  }
+
+  // Portfolio Summary Rendering
+  function renderPortfolioSummary(data) {
+    const gridEl = document.getElementById('portfolio-summary-grid');
+    const sum = data.portfolio_summary || {};
+    if (!gridEl) return;
+
+    gridEl.innerHTML = `
+      <div class="summary-badge summary-badge--portfolio">
+        <span class="summary-badge__val">${sum.portfolio_worthy || 0}</span>
+        <span class="summary-badge__lbl">⭐ Portfolio-Worthy</span>
+      </div>
+      <div class="summary-badge summary-badge--strong">
+        <span class="summary-badge__val">${sum.strong || 0}</span>
+        <span class="summary-badge__lbl">🟢 Strong Repos</span>
+      </div>
+      <div class="summary-badge summary-badge--needs-work">
+        <span class="summary-badge__val">${sum.needs_improvement || 0}</span>
+        <span class="summary-badge__lbl">🟡 Needs Improvement</span>
+      </div>
+      <div class="summary-badge summary-badge--low">
+        <span class="summary-badge__val">${sum.low_quality || 0}</span>
+        <span class="summary-badge__lbl">🔴 Low Quality</span>
+      </div>
+      <div class="summary-badge summary-badge--fork">
+        <span class="summary-badge__val">${sum.forks || 0}</span>
+        <span class="summary-badge__lbl">📦 Forks</span>
+      </div>
+    `;
+  }
+
+  // Recruiter View Card
+  function renderRecruiterCard(data) {
+    const gridEl = document.getElementById('recruiter-card-grid');
+    if (!gridEl) return;
+
+    const repos = data.repos || [];
+    const topRepos = repos.filter(r => !r.is_fork).slice(0, 3);
+    const techs = (data.technology_stack || []).map(t => t.name).slice(0, 6).join(' • ');
+    const devScore = data.developer_score || 0;
+
+    gridEl.innerHTML = `
+      <div class="recruiter-box">
+        <span class="recruiter-box__label">Overall Candidate Rating</span>
+        <span class="recruiter-box__score" style="color: ${getScoreCssVar(devScore)}">${devScore} / 100</span>
+      </div>
+      <div class="recruiter-box">
+        <span class="recruiter-box__label">Top Portfolio Projects</span>
+        <div class="recruiter-box__content">
+          ${topRepos.map(r => `<div><strong>${escapeHtml(r.name)}</strong> — Score: ${r.repo_score} (${escapeHtml(r.classification)})</div>`).join('')}
+        </div>
+      </div>
+      <div class="recruiter-box">
+        <span class="recruiter-box__label">Primary Tech Stack</span>
+        <div class="recruiter-box__content">${escapeHtml(techs || 'Not detected')}</div>
+      </div>
+    `;
+  }
+
+  // Technology Stack Rendering
+  function renderTechStack(data) {
+    const listEl = document.getElementById('tech-tags-list');
+    const techs = data.technology_stack || [];
+    if (!listEl) return;
+
+    if (techs.length === 0) {
+      listEl.innerHTML = '<span class="tag">No specific tech stack detected</span>';
+      return;
+    }
+
+    listEl.innerHTML = techs.map(t => `
+      <span class="tag tag--tech">
+        ${escapeHtml(t.name)}
+        <span class="tag__badge">${t.repo_count} ${t.repo_count === 1 ? 'repo' : 'repos'}</span>
+      </span>
+    `).join('');
   }
 
   // Priority Improvements Generation
@@ -402,66 +517,60 @@
     const improvements = [];
     if (!repos || repos.length === 0) return improvements;
 
-    // 1. Missing tests
-    const missingTests = repos.filter(r => 
-      r.failed_structure_signals && r.failed_structure_signals.includes('Has a tests folder')
-    );
-    if (missingTests.length > 0) {
+    // Security findings
+    const secRepos = repos.filter(r => r.security && r.security.findings && r.security.findings.length > 0);
+    if (secRepos.length > 0) {
       improvements.push({
         priority: 'high',
-        title: `Add test directories to ${missingTests.length} ${missingTests.length === 1 ? 'repository' : 'repositories'}`,
-        description: `Automated tests show engineering craft. ${missingTests.slice(0, 3).map(r => r.name).join(', ')}${missingTests.length > 3 ? ' and others' : ''} ${missingTests.length === 1 ? 'is' : 'are'} missing a tests/ or test/ folder.`
+        title: `Fix security risks in ${secRepos.length} ${secRepos.length === 1 ? 'repository' : 'repositories'}`,
+        description: `Potential secret files or private keys committed in ${secRepos.map(r => r.name).join(', ')}. Move secrets to environment variables.`
       });
     }
 
-    // 2. Weak/Missing READMEs
-    const poorReadme = repos.filter(r => (r.readme_score || 0) < 50);
+    // Missing tests
+    const missingTests = repos.filter(r => r.scores && r.scores.testing < 40);
+    if (missingTests.length > 0) {
+      improvements.push({
+        priority: 'high',
+        title: `Add automated tests to ${missingTests.length} ${missingTests.length === 1 ? 'repository' : 'repositories'}`,
+        description: `Automated test suites show production engineering craft. ${missingTests.slice(0, 3).map(r => r.name).join(', ')} lack testing setup.`
+      });
+    }
+
+    // Weak READMEs
+    const poorReadme = repos.filter(r => r.scores && r.scores.documentation < 50);
     if (poorReadme.length > 0) {
       improvements.push({
         priority: 'high',
         title: `Improve README documentation`,
-        description: `${poorReadme.length} ${poorReadme.length === 1 ? 'repository has' : 'repositories have'} weak or missing README files. Add setup instructions, usage examples, and tech stack details.`
+        description: `${poorReadme.length} ${poorReadme.length === 1 ? 'repository has' : 'repositories have'} incomplete README files. Add setup steps, screenshots, and tech stack details.`
       });
     }
 
-    // 3. Low effort commit messages
-    const totalLowEffort = repos.reduce((sum, r) => sum + (r.low_effort_commits ? r.low_effort_commits.length : 0), 0);
-    if (totalLowEffort > 0) {
-      improvements.push({
-        priority: totalLowEffort >= 5 ? 'high' : 'medium',
-        title: `Clean up commit message hygiene`,
-        description: `Detected ${totalLowEffort} low-effort commit messages (e.g. "fix", "update", "wip"). Use action-oriented prefix verbs like "Add", "Fix", "Refactor".`
-      });
-    }
-
-    // 4. Missing LICENSE
-    const missingLicense = repos.filter(r => 
-      r.failed_structure_signals && r.failed_structure_signals.includes('Has LICENSE')
-    );
-    if (missingLicense.length > 0) {
+    // Low effort commits
+    const totalWip = repos.reduce((sum, r) => sum + (r.commit_stats ? r.commit_stats.wip_count : 0), 0);
+    if (totalWip > 0) {
       improvements.push({
         priority: 'medium',
-        title: `Add LICENSE to ${missingLicense.length} ${missingLicense.length === 1 ? 'repository' : 'repositories'}`,
-        description: `A clear open-source LICENSE specifies reuse rights and marks projects as production-ready.`
+        title: `Improve commit message quality`,
+        description: `Detected ${totalWip} WIP / low-effort commits (e.g. "fix", "update"). Use action verbs and conventional commit prefixes (feat:, fix:, docs:).`
       });
     }
 
-    // 5. Missing .gitignore
-    const missingGitignore = repos.filter(r =>
-      r.failed_structure_signals && r.failed_structure_signals.includes('Has .gitignore')
-    );
-    if (missingGitignore.length > 0) {
+    // Missing CI/CD
+    const noCicd = repos.filter(r => r.scores && r.scores.cicd < 30);
+    if (noCicd.length > 0) {
       improvements.push({
         priority: 'medium',
-        title: `Add .gitignore to ${missingGitignore.length} ${missingGitignore.length === 1 ? 'repository' : 'repositories'}`,
-        description: `A .gitignore avoids accidentally committing build artifacts, dependencies, and environment files.`
+        title: `Add CI/CD pipelines (.github/workflows)`,
+        description: `Adding GitHub Actions workflows for automated testing and linting elevates your engineering maturity score.`
       });
     }
 
     return improvements.slice(0, 5);
   }
 
-  // Repository List & Expandable Cards
+  // Repository List & Cards V2
   function renderReposList(data) {
     const repos = data.repos || [];
     const countEl = document.getElementById('repos-count');
@@ -505,20 +614,8 @@
 
   function createRepoCard(repo, expandedByDefault) {
     const scoreColor = getScoreCssVar(repo.repo_score);
-    const recencyBand = repo.recency_band || 'Active';
-    const bandClass = recencyBand === 'Active' ? 'repo-card__badge--active' :
-                      recencyBand === 'Cooling' ? 'repo-card__badge--cooling' : 'repo-card__badge--stale';
-
-    const badges = [
-      repo.is_fork ? '<span class="repo-card__badge repo-card__badge--fork">Fork</span>' : '',
-      `<span class="repo-card__badge ${bandClass}">${escapeHtml(recencyBand)}</span>`
-    ].filter(Boolean).join('');
-
-    const missingReadme = repo.missing_readme_sections || [];
-    const failedStruct = repo.failed_structure_signals || [];
-    const lowCommits = repo.low_effort_commits || [];
-
-    const issueCount = missingReadme.length + failedStruct.length + lowCommits.length;
+    const classBadge = getClassificationBadge(repo.classification);
+    const scores = repo.scores || {};
 
     return `
       <div class="repo-card ${expandedByDefault ? 'is-expanded' : ''}">
@@ -526,13 +623,13 @@
           <div class="repo-card__left">
             <div class="repo-card__title-row">
               <a href="${escapeHtml(repo.html_url || '#')}" class="repo-card__name" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${escapeHtml(repo.name)}</a>
-              ${badges}
+              ${classBadge}
             </div>
             <div class="repo-card__meta">
               ${repo.language ? `<span>${escapeHtml(repo.language)}</span>` : ''}
               ${repo.stars > 0 ? `<span>★ ${repo.stars}</span>` : ''}
               ${repo.forks > 0 ? `<span>⑂ ${repo.forks}</span>` : ''}
-              ${issueCount > 0 ? `<span class="repo-card__issues">${issueCount} ${issueCount === 1 ? 'flag' : 'flags'}</span>` : ''}
+              ${repo.security && repo.security.findings && repo.security.findings.length > 0 ? `<span class="repo-card__issues repo-card__issues--sec">⚠ ${repo.security.findings.length} security alert(s)</span>` : ''}
             </div>
           </div>
           <div class="repo-card__right">
@@ -545,14 +642,17 @@
 
         <div class="repo-detail">
           <div class="repo-detail__scores">
-            ${createSubScoreCard('Structure', repo.structure_score)}
-            ${createSubScoreCard('README', repo.readme_score)}
-            ${createSubScoreCard('Commits', repo.commit_quality_score)}
-            ${createSubScoreCard('Activity', repo.activity_score)}
+            ${createSubScoreCard('Docs', scores.documentation)}
+            ${createSubScoreCard('Code Qual', scores.code_quality)}
+            ${createSubScoreCard('Arch', scores.architecture)}
+            ${createSubScoreCard('Testing', scores.testing)}
+            ${createSubScoreCard('Commits', scores.commit_quality)}
+            ${createSubScoreCard('CI/CD', scores.cicd)}
           </div>
 
           ${repo.description ? `<p class="repo-detail__description">${escapeHtml(repo.description)}</p>` : ''}
 
+          ${renderRepoSecurityFindings(repo)}
           ${renderRepoFeedback(repo)}
 
           <div class="repo-detail__footer">
@@ -575,10 +675,27 @@
     `;
   }
 
+  function renderRepoSecurityFindings(repo) {
+    if (!repo.security || !repo.security.findings || repo.security.findings.length === 0) return '';
+
+    return `
+      <div class="feedback-section feedback-section--sec">
+        <h5 class="feedback-section__title" style="color: var(--color-danger)">⚠ Security Findings</h5>
+        <div class="sec-findings-list">
+          ${repo.security.findings.map(f => `
+            <div class="sec-finding-item">
+              <strong>[${f.severity.toUpperCase()}] ${escapeHtml(f.finding)}</strong> (File: <code>${escapeHtml(f.file)}</code>)
+              <div class="sec-finding-rec">${escapeHtml(f.recommendation)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
   function renderRepoFeedback(repo) {
     let html = '';
 
-    // Missing README sections
     if (repo.missing_readme_sections && repo.missing_readme_sections.length > 0) {
       html += `
         <div class="feedback-section">
@@ -590,25 +707,23 @@
       `;
     }
 
-    // Structure signals failed
-    if (repo.failed_structure_signals && repo.failed_structure_signals.length > 0) {
+    if (repo.failed_code_quality && repo.failed_code_quality.length > 0) {
       html += `
         <div class="feedback-section">
-          <h5 class="feedback-section__title">Structure Improvements</h5>
+          <h5 class="feedback-section__title">Code Quality Signals Missing</h5>
           <div class="feedback-tags">
-            ${repo.failed_structure_signals.map(item => `<span class="tag tag--warning">✕ ${escapeHtml(item)}</span>`).join('')}
+            ${repo.failed_code_quality.map(item => `<span class="tag tag--warning">✕ ${escapeHtml(item)}</span>`).join('')}
           </div>
         </div>
       `;
     }
 
-    // Low effort commits
-    if (repo.low_effort_commits && repo.low_effort_commits.length > 0) {
+    if (repo.commit_stats && repo.commit_stats.low_effort_messages && repo.commit_stats.low_effort_messages.length > 0) {
       html += `
         <div class="feedback-section">
           <h5 class="feedback-section__title">Low-Effort Commit Messages</h5>
           <div class="feedback-tags">
-            ${repo.low_effort_commits.map(msg => `<span class="tag tag--warning">⚠ "${escapeHtml(msg)}"</span>`).join('')}
+            ${repo.commit_stats.low_effort_messages.map(msg => `<span class="tag tag--warning">⚠ "${escapeHtml(msg)}"</span>`).join('')}
           </div>
         </div>
       `;
@@ -618,13 +733,20 @@
       html = `
         <div class="feedback-section">
           <div class="feedback-tags">
-            <span class="tag tag--success">✓ Well-structured repository</span>
+            <span class="tag tag--success">✓ Well-structured repository with clean engineering practices</span>
           </div>
         </div>
       `;
     }
 
     return html;
+  }
+
+  function renderRateLimit(data) {
+    const el = document.getElementById('rate-limit-badge');
+    if (!el || !data.rate_limit) return;
+    const rl = data.rate_limit;
+    el.textContent = `GitHub API: ${rl.remaining} / ${rl.limit} requests remaining`;
   }
 
   // Initialization & Event Listeners
@@ -644,6 +766,16 @@
     const themeBtn = document.getElementById('theme-toggle');
     if (themeBtn) {
       themeBtn.addEventListener('click', toggleTheme);
+    }
+
+    const btnDev = document.getElementById('btn-view-developer');
+    if (btnDev) {
+      btnDev.addEventListener('click', () => setViewMode('developer'));
+    }
+
+    const btnRec = document.getElementById('btn-view-recruiter');
+    if (btnRec) {
+      btnRec.addEventListener('click', () => setViewMode('recruiter'));
     }
 
     const retryBtn = document.getElementById('error-retry');
@@ -667,7 +799,6 @@
       });
     }
 
-    // Support URL query parameter ?username=...
     const urlParams = new URLSearchParams(window.location.search);
     const queryUsername = urlParams.get('username');
     if (queryUsername) {

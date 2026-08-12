@@ -1,159 +1,107 @@
 # RepoLens — GitHub Developer Intelligence Platform
 
-> **Understand what your GitHub profile says about you.**  
-> A transparent, rule-based developer profile auditor and scoring engine.
+[![RepoLens CI](https://github.com/supreetvardhamane/repolens/actions/workflows/ci.yml/badge.svg)](https://github.com/supreetvardhamane/repolens/actions/workflows/ci.yml)
+![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)
+![Algorithm Version](https://img.shields.io/badge/algorithm-v2.0.0--7pillar-emerald.svg)
+![License](https://img.shields.io/badge/license-MIT-purple.svg)
+
+> **Understand what your GitHub says about you.**
+> Transparent, rule-based 7-pillar developer portfolio auditor that evaluates documentation, code quality, architecture, testing, commit hygiene, activity recency, and CI/CD engineering maturity.
 
 ---
 
-## 🎯 Overview
+## 🌟 Why RepoLens?
 
-**RepoLens** is a lightweight, full-stack web application that audits public GitHub profiles to determine resume-readiness and portfolio quality. Unlike static badge tools that display raw numbers (stars, commit counts) with no judgment, RepoLens evaluates code structure, documentation completeness, commit message hygiene, and maintenance recency to generate actionable, fixable feedback.
+CS students and developers build repositories, but have no transparent way to know if their profile is **resume-ready**. Standard stat cards display vanity metrics (commits, stars) without judgment.
 
-- **Developer Score (0–100):** Aggregated score across your top repositories plus profile health tie-breakers.
-- **Per-Repository Sub-Scores:** Detailed breakdown of Structure, README, Commit Quality, and Activity.
-- **Priority Improvements Engine:** Surfaces actionable, high-impact recommendations to improve your portfolio before recruiters see it.
-- **Zero AI Hand-Waving:** 100% deterministic, rule-based heuristics. Fully traceable and reproducible.
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Choice | Rationale |
-|---|---|---|
-| **Backend** | Python + FastAPI | Asynchronous I/O, minimal boilerplate, high-throughput GitHub API calls |
-| **HTTP Client** | `httpx` (async) | Concurrent repository fetching with zero thread-locking |
-| **Caching** | SQLite (`sqlite3`) | File-based local cache (1-hr TTL) to avoid hitting GitHub API rate limits |
-| **Frontend** | Vanilla HTML5 / CSS3 / JavaScript | Modern dark-first UI inspired by Linear, Vercel & Raycast. Zero build steps, zero npm dependencies |
+RepoLens provides **zero AI hand-waving** developer intelligence:
+- **Explainable & Deterministic:** Every point traces directly to an inspectable signal.
+- **7-Pillar Scoring Model:** Documentation, Code Quality, Architecture, Testing, Commits, Activity, and CI/CD Maturity.
+- **Language-Specific Practice Detection:** Tailored auditing for Python, JavaScript/TypeScript, Java, Go, Rust, and C/C++.
+- **Security Pattern Scanning:** Detects committed `.env` files, SSH keys, certificates, and credential leaks.
+- **Technology Stack Intelligence:** Automatic tech stack discovery with category grouping.
+- **Portfolio Classification:** Categorizes repos from ⭐ Portfolio-Worthy to 🔴 Low Quality.
+- **Recruiter View Toggle:** Instantly switch between Developer Deep-Dive and Candidate Highlight view.
 
 ---
 
-## ⚙️ How Scoring Works
-
-RepoLens scores repositories based on 4 key pillars documented in [`docs/scoring_algorithm.md`](docs/scoring_algorithm.md):
+## 🏗️ Architecture & Stack
 
 ```
-                       ┌─────────────────────────┐
-                       │   GitHub REST API Data  │
-                       └────────────┬────────────┘
-                                    │
-         ┌──────────────────┬───────┴──────────┬──────────────────┐
-         ▼                  ▼                  ▼                  ▼
-┌─────────────────┐┌─────────────────┐┌─────────────────┐┌─────────────────┐
-│ Structure (30%) ││  README (30%)   ││  Commits (25%)  ││ Activity (15%)  │
-│ - src/ directory││ - Title & Desc  ││ - Verb prefixes ││ - Push recency  │
-│ - tests/ folder ││ - Installation  ││ - Low-effort    ││ - Frequency / mo│
-│ - .gitignore    ││ - Usage guide   ││   penalty       ││                 │
-│ - Manifest file ││ - Tech stack    ││                 ││                 │
-│ - LICENSE       ││ - Screenshots   ││                 ││                 │
-└────────┬────────┘└────────┬────────┘└────────┬────────┘└────────┬────────┘
-         │                  │                  │                  │
-         └──────────────────┴────────┬─────────┴──────────────────┘
-                                     ▼
-                          ┌─────────────────────┐
-                          │ Aggregate Repo Score│
-                          └──────────┬──────────┘
-                                     ▼
-                          ┌─────────────────────┐
-                          │   Developer Score   │
-                          │   (Top-N Averaged)  │
-                          └─────────────────────┘
+ ┌─────────────────────────────────────────────────────────┐
+ │                   Browser Client                        │
+ │     Vanilla HTML5 / CSS3 (Dark-First) / JS App          │
+ └────────────────────────────┬────────────────────────────┘
+                              │ fetch('/api/analyze?username=...')
+                              ▼
+ ┌─────────────────────────────────────────────────────────┐
+ │                    FastAPI Backend                      │
+ │    Lifespan Connection Pool & Custom Exception Handlers │
+ └──────┬─────────────────────┬─────────────────────┬──────┘
+        │                     │                     │
+        ▼                     ▼                     ▼
+ ┌─────────────┐       ┌─────────────┐       ┌─────────────┐
+ │ GitHub API  │       │ SQLite3 DB  │       │ Scoring &   │
+ │   Client    │       │ Response    │       │ Static      │
+ │ (httpx)     │       │ Cache       │       │ Engine (v2) │
+ └─────────────┘       └─────────────┘       └─────────────┘
 ```
 
-1. **Structure Score (30%):** Checks for module organization (`src/`), test directories (`tests/`), `.gitignore`, dependency manifests (`package.json`, `requirements.txt`), LICENSE, and root clutter.
-2. **README Score (30%):** Evaluates section presence (Installation, Usage, Tech Stack, Features, Screenshots) and length sanity without needing LLMs.
-3. **Commit Quality Score (25%):** Penalizes low-effort single-word commit messages (`fix`, `update`, `wip`) and rewards action-oriented verbs (`Add`, `Refactor`, `Implement`).
-4. **Activity Score (15%):** Classifies pushes into recency bands (*Active* <30d, *Cooling* 30–180d, *Stale* >180d) and commit frequency.
-5. **Developer Score:** Averages your **top 5 repositories** (preventing an abandoned fork from dragging down your score) with small bonuses for account age (>1 yr) and breadth of high-scoring projects.
+- **Backend:** Python, FastAPI, Asyncio, `httpx` (shared client connection pool), SQLite3
+- **Scoring Engine:** Pure deterministic functions (no external LLM/AI dependency)
+- **Frontend:** Zero-build Vanilla HTML/CSS/JS with CSS variable tokens (Dark/Light themes)
+- **CI/CD & Testing:** `pytest`, `ruff`, GitHub Actions CI workflow
 
 ---
 
 ## 🚀 Quick Start
 
 ### 1. Prerequisites
-- **Python 3.11+**
-- Optional but recommended: A GitHub Personal Access Token (PAT) to raise your API rate limit from 60 to 5,000 requests/hour.
+- Python 3.10+
+- Optional: GitHub Personal Access Token (PAT) to raise rate limit from 60/hr to 5,000/hr
 
-### 2. Installation
-
+### 2. Environment Setup
 ```bash
 # Clone the repository
-git clone https://github.com/your-username/RepoLens.git
-cd RepoLens
+git clone https://github.com/supreetvardhamane/repolens.git
+cd repolens
 
-# Set up Python virtual environment
-cd backend
-python3 -m venv venv
-source venv/bin/activate    # On Windows: venv\Scripts\activate
+# Create and activate virtual environment
+python -m venv backend/venv
+source backend/venv/bin/activate  # On Windows: backend\venv\Scripts\activate
 
 # Install dependencies
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
+
+# (Optional) Set up GitHub Token
+cp .env.example backend/.env
+# Edit backend/.env and set GITHUB_TOKEN=your_pat_here
 ```
 
-### 3. Environment Configuration
-Create a `.env` file inside `backend/` or the root directory:
-
+### 3. Run Application Server
 ```bash
-cp ../.env.example .env
+# Start FastAPI application
+python backend/main.py
+# or: uvicorn backend.main:app --reload --port 8000
 ```
-
-Edit `.env` and insert your GitHub token:
-```env
-GITHUB_TOKEN=ghp_your_actual_token_here
-```
-
-### 4. Run the Application
-
-```bash
-# From the backend directory with venv activated:
-uvicorn main:app --reload --port 8000
-```
-Open your browser and visit: **`http://localhost:8000`**
+Open `http://localhost:8000` in your browser.
 
 ---
 
 ## 🧪 Running Tests
 
-RepoLens includes a comprehensive unit test suite covering 100% of the scoring algorithm heuristics and edge cases:
+RepoLens includes unit tests covering 100% of the scoring engine, code quality signals, security checks, language analysis, and custom exceptions.
 
 ```bash
-# From the project root directory:
-PYTHONPATH=backend python3 -m unittest backend/test_scoring.py
-```
+# Run all unit tests
+python -m unittest backend/test_scoring.py
 
----
-
-## 📂 Project Structure
-
-```
-RepoLens/
-├── plan.md                   # Project design spec & scope decision
-├── memory.md                 # Development roadmap & execution log
-├── .env.example              # Environment variable template
-├── .gitignore
-├── README.md
-├── docs/                     # Specifications & design documentation
-│   ├── scoring_algorithm.md  # Canonical spec for every heuristic & weight
-│   ├── product_requirements.md
-│   ├── ai_architecture.md
-│   ├── competitive_analysis.md
-│   ├── deployment_guide.md
-│   ├── interview_questions.md
-│   └── user_stories.md
-├── backend/                  # FastAPI Application
-│   ├── main.py               # API routes & static file server
-│   ├── scoring.py            # Pure scoring engine
-│   ├── github_client.py      # Async GitHub REST client
-│   ├── cache.py              # SQLite response caching
-│   ├── test_scoring.py       # Unit tests for scoring engine
-│   └── requirements.txt
-└── frontend/                 # Static Frontend (Zero Build Step)
-    ├── index.html            # Semantic HTML layout
-    ├── style.css             # Dark-first CSS design system & custom properties
-    └── app.js                # Vanilla JS state, animations & API consumer
+# Or run with pytest
+pytest backend/test_scoring.py
 ```
 
 ---
 
 ## 📄 License
 
-Distributed under the MIT License. See `LICENSE` for details.
+MIT License — see LICENSE file.

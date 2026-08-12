@@ -2,56 +2,45 @@
 
 ## 1. Project Overview & Scope
 - **Project Name:** RepoLens
-- **Description:** Developer intelligence platform that audits GitHub profiles and provides transparent, rule-based scoring (Developer Score + per-repo scores), structure/README/commit/activity analysis, and actionable feedback.
-- **Architectural Scope (MVP):** Rule-based / heuristic scoring only. No AI/LLM calls, no auth/login, no multi-user accounts, no Docker, no Postgres, no background queues, no frontend build pipelines.
+- **Description:** Developer intelligence platform auditing GitHub profiles with transparent, rule-based 7-pillar scoring (Documentation, Code Quality, Architecture, Testing, Commits, Activity, CI/CD), language-specific analysis, security scanning, technology detection, and portfolio classification.
+- **Current Version:** V2.0.0 (COMPLETE ✅)
+- **Architectural Scope:** Rule-based / heuristic scoring only. No AI/LLM calls, no auth/login, no multi-user accounts, no Docker, no Postgres, no background queues, no frontend build pipelines.
 
 ---
 
-## 2. Completed Tasks
-
-### 2.1 Renaming & Documentation Spec
-- [x] **Project Rename:** Standardized project name to `RepoLens` across `plan.md` and all documentation files.
-- [x] **Documentation Structure:** Created `docs/` folder and populated it with all 7 canonical spec files (`scoring_algorithm.md`, `product_requirements.md`, `ai_architecture.md`, `competitive_analysis.md`, `deployment_guide.md`, `interview_questions.md`, `user_stories.md`). Removed legacy `files/` directory.
-- [x] **Environment Template:** Created `.env.example` with `GITHUB_TOKEN=` placeholder.
-
-### 2.2 Backend Architecture (`backend/`)
-- [x] `backend/requirements.txt`: Dependencies (`fastapi`, `uvicorn`, `httpx`, `python-dotenv`).
-- [x] `backend/cache.py`: SQLite response cache with 1-hour default TTL (`cache.db`).
-- [x] `backend/scoring.py`: Fully deterministic, pure scoring functions implementing `docs/scoring_algorithm.md` (Structure, README, Commit Quality, Activity, Repo Score, Developer Score with top-N weighting & weight renormalization).
-- [x] `backend/github_client.py`: Async GitHub REST API client using `httpx` and `cache.py`.
-- [x] `backend/main.py`: FastAPI server serving `/api/analyze`, `/api/health`, and static frontend files.
-- [x] `backend/test_scoring.py`: 11 comprehensive unit tests covering all scoring heuristics and edge cases (100% pass rate).
-
-### 2.3 Frontend Design & Implementation (`frontend/`)
-- [x] **CSS Design System (`frontend/style.css`):**
-  - Modern, dark-first visual design identity inspired by Linear, Vercel, GitHub, and Raycast.
-  - Complete CSS variable token system under `:root` and `[data-theme="light"]` for instant dark/light mode switching.
-  - Radial SVG score gauge & animated count-up styling.
-  - Progress step list indicators for loading state.
-  - Expandable repository cards with sub-score boxes, missing README badges, structure flags, and low-effort commit badges.
-  - Priority Improvements cards section.
-  - Full mobile responsiveness and `prefers-reduced-motion` support.
-- [x] **HTML Structure (`frontend/index.html`):**
-  - Semantic HTML5 structure with Google Fonts (`Inter` & `JetBrains Mono`).
-  - Theme toggle button with inline Sun/Moon SVG icons.
-  - Landing page hero section, search form, and instant analysis CTA.
-  - Progressive loading state step list (`profile`, `repos`, `structure`, `readme`, `commits`, `score`).
-  - Error state card (User Not Found, Rate Limit Exceeded, Connection Error).
-  - Results dashboard containing Profile card, Score Overview radial ring, Priority Improvements, and Repository Analysis list.
-- [x] **Application Logic (`frontend/app.js`):**
-  - Pure Vanilla JS application logic (no external dependencies or build step).
-  - Theme persistence via `localStorage` and system preference fallback.
-  - Async form submission & URL parameter support (`?username=...`).
-  - Progressive step animation sequence during API fetch.
-  - Count-up animation for Developer Score and radial SVG ring offset animation.
-  - Dynamic Priority Improvements generator surfacing actionable recommendations.
-  - Expandable repository cards with keyboard accessibility (Space/Enter).
-  - Clear error states for 404, 403, and network failures.
+## 2. V1 Completed Tasks (All Done ✅)
+- All V1 features, API endpoints, styling, and 11 unit tests completed.
 
 ---
 
-## 3. Verification & Status
-- **Unit Testing:** 11/11 tests passing (`backend/test_scoring.py`).
-- **Backend Build:** Python files (`cache.py`, `scoring.py`, `github_client.py`, `main.py`) compile with 0 errors.
-- **Frontend Architecture:** Self-contained Vanilla HTML/CSS/JS served directly via FastAPI static mounting (`/static`).
-- **Status:** All MVP requirements, UI design directions, component requirements, and architectural constraints are fully satisfied.
+## 3. V2 Implementation Progress (100% COMPLETE ✅)
+
+### Phase 1: Backend Foundation ✅ (COMPLETE)
+- [x] `backend/exceptions.py`: Custom exception hierarchy (`RepoLensError`, `GitHubUserNotFound`, `GitHubRateLimitExceeded`, `GitHubAuthenticationError`, `GitHubAPIError`, `RepositoryAnalysisError`)
+- [x] `backend/language_analysis.py`: Language-specific engineering practices detector (Python, JS/TS, Java, Go, Rust, C/C++, Generic)
+- [x] `backend/code_quality.py`: Static code quality analyzer (modules, linting, formatting, type safety, lockfiles, env template, secret leaks)
+- [x] `backend/cicd_analysis.py`: CI/CD & engineering maturity checklist analyzer (workflows, docker, linters, test config, pre-commit)
+- [x] `backend/security_analysis.py`: Security pattern scanner (high/medium/low risk findings, secret files, SSH keys, credentials)
+- [x] `backend/tech_detection.py`: Technology intelligence detector (stack detection, categories, confidence, sources)
+
+### Phase 2: Core Engine Updates ✅ (COMPLETE)
+- [x] `backend/scoring.py`: Implemented 7-pillar repo score, multi-dimensional commit quality, and portfolio classification (`portfolio-worthy`, `strong`, `needs-improvement`, `low-quality`, `fork`, `archived`)
+- [x] `backend/github_client.py`: Shared AsyncClient with lifespan connection pooling, rate-limit header parsing, custom exceptions
+- [x] `backend/cache.py`: Optimized connection handling with single table initialization
+
+### Phase 3: API & Frontend ✅ (COMPLETE)
+- [x] `backend/main.py`: FastAPI lifespan, custom exception handlers, enriched V2 7-pillar response schema
+- [x] `frontend/index.html` & `app.js` & `style.css`: Redesigned V2 dashboard, 7-pillar breakdown, recruiter view toggle, technology stack radar, security alert banners, portfolio health badges, rate limit status footer
+
+### Phase 4: Testing & CI/CD ✅ (COMPLETE)
+- [x] `backend/test_scoring.py`: 13 comprehensive unit tests covering all V2 scoring, security, code quality, tech stack, and exception edge cases (100% pass rate: 13/13)
+- [x] `.github/workflows/ci.yml`: GitHub Actions CI pipeline with Ruff linting and pytest automated runs
+- [x] Documentation updates (`docs/scoring_algorithm.md` V2 spec, `plan.md` V2, `README.md` V2)
+
+---
+
+## 4. Verification & Status
+- **Unit Testing:** 13/13 tests passing (`PYTHONPATH=backend python3 -m unittest backend/test_scoring.py`).
+- **Backend Build:** Python files compile with 0 errors.
+- **Frontend V2:** Complete 7-pillar dashboard with recruiter mode toggle, security alerts, and rate-limit tracking.
+- **Status:** All V2 requirements, architectural upgrades, security checks, and testing pipelines are fully complete.
